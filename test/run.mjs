@@ -234,9 +234,9 @@ check('les mots avant les deux-points restent hors de l\'encre',
 // L'espace avant les deux-points est une regle francaise, pas anglaise.
 contains('en anglais, pas d\'espace avant les deux-points', low, 'Cartridge low: ');
 check("et pas d'espace fin non plus", /Cartridge low\u00a0?:? :/.test(low), false);
-contains('en francais, une espace insecable',
-  render('idle', { ...ALERTS, language: 'fr' }, { 'sensor.printer_black_cartridge_hp_cf400x': toner(18) }),
-  'Cartouche presque vide\u00a0: ');
+contains('en chinois, deux-points sans espace avant',
+  render('idle', { ...ALERTS, language: 'zh' }, { 'sensor.printer_black_cartridge_hp_cf400x': toner(18) }),
+  '墨盒即将耗尽: ');
 // Une couleur ecrite dans la configuration passe un test de prefixe qui ne dit
 // rien du reste. Elle part dans un attribut style et dans des attributs fill:
 // elle ne doit pouvoir ni les fermer ni ajouter une seconde propriete.
@@ -632,55 +632,53 @@ check('un bourrage ne vide pas le bac',
 // attributes rather than through a sensor of its own.
 // ── The printer's reasons, in the card's language ────────────────────────────
 // RFC 8011 state reasons are a closed list, and leaving them in English under
-// a translated state label made no sense in a card that speaks thirteen.
+// a translated state label made no sense in a card that speaks Chinese too.
 
 const reason = (rs, lang) => {
   const html = render('idle', lang ? { language: lang } : {}, {}, { state_reason: rs });
   return [(html.match(/<div class="msg[^"]*">([^<]*)</) || [])[1], label(html)];
 };
 check('marker-supply-low-warning en anglais', reason('marker-supply-low-warning')[0], 'Ink low');
-check('et en francais', reason('marker-supply-low-warning', 'fr')[0], 'Encre faible');
-check('et en allemand', reason('toner-low', 'de')[0], 'Wenig Toner');
-check('et en espagnol', reason('media-empty', 'es')[0], 'Sin papel');
+check('et en chinois', reason('marker-supply-low-warning', 'zh')[0], '墨水不足');
+check('media-empty en chinois', reason('media-empty', 'zh')[0], '缺纸');
 check('un motif inconnu retombe sur la forme lisible',
-  reason('some-vendor-thing', 'fr')[0], 'Some vendor thing');
-// Severity comes from the token, so it works in every language at once.
-check('media-empty arrete l\'imprimante', reason('media-empty', 'fr')[1], 'Arr\u00eat\u00e9e');
-check('cover-open aussi', reason('cover-open', 'fr')[1], 'Arr\u00eat\u00e9e');
+  reason('some-vendor-thing', 'zh')[0], 'Some vendor thing');
+// Severity comes from the token, so it works in both languages at once.
+check('media-empty arrete l\'imprimante', reason('media-empty', 'zh')[1], '已停止');
+check('cover-open aussi', reason('cover-open', 'zh')[1], '已停止');
 check('le suffixe -warning ne l\'arrete pas',
-  reason('marker-supply-low-warning', 'fr')[1], 'Attention requise');
+  reason('marker-supply-low-warning', 'zh')[1], '需要注意');
 check('le suffixe -error arrete',
-  reason('media-low-error', 'fr')[1], 'Arr\u00eat\u00e9e');
+  reason('media-low-error', 'zh')[1], '已停止');
 check('un -report n\'change rien a l\'etat',
-  reason('marker-supply-low-report', 'fr')[1], 'Pr\u00eate');
+  reason('marker-supply-low-report', 'zh')[1], '就绪');
 // printer-state-reasons is a set: an IPP printer sends several, comma
 // separated. Read as one token, a low supply hid behind whatever came last.
 check('plusieurs motifs: le plus grave decide',
-  reason('media-empty,marker-supply-low-warning', 'fr')[1], 'Arr\u00eat\u00e9e');
+  reason('media-empty,marker-supply-low-warning', 'zh')[1], '已停止');
 check('et tous sont nommes',
-  reason('media-empty,marker-supply-low-warning', 'fr')[0], 'Plus de papier, Encre faible');
+  reason('media-empty,marker-supply-low-warning', 'zh')[0], '缺纸, 墨水不足');
 // A report is informational and is noise next to something that needs doing.
 check('un -report est ecarte quand autre chose parle',
-  reason('marker-supply-low-warning,spool-area-full-report', 'fr')[0], 'Encre faible');
-// The apostrophe is escaped in the markup, as any device-supplied text is.
+  reason('marker-supply-low-warning,spool-area-full-report', 'zh')[0], '墨水不足');
 check('mais garde quand il est tout ce que dit l\'imprimante',
-  reason('spool-area-full-report', 'fr')[0], 'File d&#39;impression pleine');
+  reason('spool-area-full-report', 'zh')[0], '打印队列已满');
 check('un -report noye dans la liste ne masque plus l\'avertissement',
-  reason('marker-supply-low-warning,spool-area-full-report', 'fr')[1], 'Attention requise');
+  reason('marker-supply-low-warning,spool-area-full-report', 'zh')[1], '需要注意');
 
 // An ink warning must not erase the fact that the machine is working.
 const printingWith = (rs) => {
-  const html = render('printing', { language: 'fr' }, {}, { state_reason: rs });
+  const html = render('printing', { language: 'zh' }, {}, { state_reason: rs });
   return label(html);
 };
 check('un avertissement ne masque pas une impression en cours',
-  printingWith('marker-supply-low-warning'), 'Impression\u2026');
+  printingWith('marker-supply-low-warning'), '打印中\u2026');
 check('un bourrage arrete quand meme une impression en cours',
-  printingWith('media-jam'), 'Arr\u00eat\u00e9e');
+  printingWith('media-jam'), '已停止');
 check('un avertissement promeut toujours depuis prete',
-  reason('marker-supply-low-warning', 'fr')[1], 'Attention requise');
+  reason('marker-supply-low-warning', 'zh')[1], '需要注意');
 
-check('shutdown met hors ligne', reason('shutdown', 'fr')[1], 'Hors ligne');
+check('shutdown met hors ligne', reason('shutdown', 'zh')[1], '离线');
 check('et il leve bien un avertissement',
   label(render('idle', {}, {}, { state_reason: 'marker-supply-low-warning' })), 'Attention needed');
 contains('une phrase en attribut reste intacte',
@@ -734,9 +732,9 @@ check('Canon PRO-100: les 8 encres sont dessinees',
 check('Canon PRO-100: chacune est nommee',
   labelsOf(canon).join(' | '),
   'Black | Grey | Light grey | Cyan | Photo cyan | Magenta | Photo magenta | Yellow');
-check('Canon PRO-100: en francais aussi',
-  labelsOf(renderInks(CANON, { language: 'fr' })).join(' | '),
-  'Noir | Gris | Gris clair | Cyan | Cyan photo | Magenta | Magenta photo | Jaune');
+check('Canon PRO-100: en chinois aussi',
+  labelsOf(renderInks(CANON, { language: 'zh' })).join(' | '),
+  '黑色 | 灰色 | 浅灰 | 青色 | 照片青色 | 品红 | 照片品红 | 黄色');
 // Inside the machine, eight inks side by side in a thirty unit bay would be
 // slivers a pixel and a half wide. Past five they stack in two rows.
 const inkGeom = html => [...String(html).matchAll(/<rect class="ink-track" x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/g)]
@@ -872,8 +870,10 @@ check('show_counters: false masque la ligne',
   /class="counters"/.test(renderDev('idle', { show_counters: false }, COUNTERS)), false);
 check('pas de ligne de compteurs sans compteur',
   /class="counters"/.test(render('idle')), false);
-contains('les compteurs suivent la langue de la carte',
-  renderDev('idle', { language: 'fr' }, COUNTERS), '12\u202f480');
+// Chinese groups with a comma and names the unit in Chinese.
+const zhCounters = renderDev('idle', { language: 'zh' }, COUNTERS);
+contains('les compteurs suivent la langue de la carte', zhCounters, '12,480');
+contains('et son unite', zhCounters, '页');
 
 // ── Mono printers ────────────────────────────────────────────────────────────
 // One cartridge, no colour anywhere in its name, and the machine prints black.
@@ -1048,12 +1048,15 @@ check('plug_entity -> homeassistant.toggle', called.join(' '), 'homeassistant to
 // ── Language pinning ─────────────────────────────────────────────────────────
 
 check('la carte suit Home Assistant par defaut', label(render('printing')), 'Printing…');
-check('language: fr force le francais', label(render('printing', { language: 'fr' })), 'Impression…');
+check('language: zh force le chinois', label(render('printing', { language: 'zh' })), '打印中…');
 check('language: auto suit Home Assistant', label(render('printing', { language: 'auto' })), 'Printing…');
 check('une langue inconnue retombe sur Home Assistant',
   label(render('printing', { language: 'xx' })), 'Printing…');
-check('cartouches traduites', /<span class="lbl">Noir</.test(
-  render('idle', { language: 'fr' }, TONERS)), true);
+check('cartouches traduites', /<span class="lbl">黑色</.test(
+  render('idle', { language: 'zh' }, TONERS)), true);
+// The card ships in two languages: anything else falls back to English.
+check('une langue retiree retombe sur l\'anglais',
+  label(render('printing', { language: 'fr' })), 'Printing…');
 
 // ── The translation tables ───────────────────────────────────────────────────
 // A key added to English and forgotten elsewhere falls back silently, so the
@@ -1064,7 +1067,7 @@ const cardSource = await readFile(join(HERE, '..', 'dist', 'ha-printer-card.js')
 const tablesBody = cardSource.slice(cardSource.indexOf('const T = {'), cardSource.indexOf('\n};\n\n// Home Assistant reports Norwegian'));
 const tables = [...tablesBody.matchAll(/^  ([a-z]{2}): \{([\s\S]*?)\n  \},/gm)];
 const keysOf = body => new Set([...body.matchAll(/(\w+):\s*"/g)].map(m => m[1]));
-check('13 langues', tables.length, 13);
+check('deux langues: en et zh', tables.map((t) => t[1]).join(','), 'en,zh');
 // A stale rule painting every message red would defeat the severity colouring.
 check('une seule regle de couleur pour les messages',
   (cardSource.match(/^\.msg \{/gm) || []).length, 1);
@@ -1081,7 +1084,7 @@ check('aucune cle en double dans une table', duplicated.join(',') || 'aucune', '
 // falls back to English instead of failing loudly.
 const reasonsBody = cardSource.slice(cardSource.indexOf('const REASONS = {'), cardSource.indexOf('const REASON_SEVERITY'));
 const reasonTables = [...reasonsBody.matchAll(/^  ([a-z]{2}): \{(.*)\},$/gm)];
-check('13 langues pour les motifs', reasonTables.length, 13);
+check('deux langues pour les motifs', reasonTables.map((t) => t[1]).join(','), 'en,zh');
 const tokensOf = body => new Set([...body.matchAll(/"([a-z-]+)":\s*"/g)].map(m => m[1]));
 const enTokens = tokensOf(reasonTables[0][2]);
 check('aucun motif ne manque dans une langue',
@@ -1095,7 +1098,7 @@ check('chaque motif ayant une severite a aussi un libelle',
   severityTokens.filter(tok => !enTokens.has(tok)).join(',') || 'aucun', 'aucun');
 
 check('les libelles de fonction sont bien traduits',
-  /class="cfn">Impression</.test(renderHp({ language: 'fr' })), true);
+  /class="cfn">打印</.test(renderHp({ language: 'zh' })), true);
 
 // ── A photo instead of the drawing ───────────────────────────────────────────
 // Asked for on the forum: some people want their own printer, not a generic
@@ -1602,7 +1605,7 @@ check('le mode compact garde sa mise en page',
       tables[cur][k] = JSON.parse('"' + v + '"');
     }
   }
-  check('les treize tables sont lues', Object.keys(tables).length, 13);
+  check('les deux tables sont lues', Object.keys(tables).sort().join(','), 'en,zh');
 
   // Une valeur cyrillique hors de `ru`, ou chinoise hors de `zh`, ne peut
   // etre qu'une valeur posee dans la mauvaise table.
@@ -1651,14 +1654,14 @@ check('le mode compact garde sa mise en page',
 {
   const mk = (cfg) => { const e = new Editor(); e.setConfig({ entity: 'sensor.printer', ...cfg }); e.hass = makeHass('idle'); return e; };
   contains('sans option, l\'editeur suit Home Assistant', mk({})._root.innerHTML, 'Printer type');
-  const fr = mk({ language: 'fr' });
-  contains('avec l\'option, il suit la carte', fr._root.innerHTML, "Type d'imprimante");
+  const fr = mk({ language: 'zh' });
+  contains('avec l\'option, il suit la carte', fr._root.innerHTML, '打印机类型');
   check('et pas la langue de Home Assistant', /Printer type/.test(fr._root.innerHTML), false);
 
   // Le vrai symptome signale : on change la langue, les menus ne bougent pas.
-  fr.setConfig({ entity: 'sensor.printer', language: 'de' });
-  contains('changer de langue reecrit le formulaire', fr._root.innerHTML, 'Druckertyp');
-  check('et l\'ancienne langue a disparu', /Type d'imprimante/.test(fr._root.innerHTML), false);
+  fr.setConfig({ entity: 'sensor.printer', language: 'en' });
+  contains('changer de langue reecrit le formulaire', fr._root.innerHTML, 'Printer type');
+  check('et l\'ancienne langue a disparu', /打印机类型/.test(fr._root.innerHTML), false);
 
   // Une reconstruction remet des selecteurs neufs sur la page, et un
   // selecteur neuf annonce une valeur vide avant de connaitre la sienne.
@@ -1686,9 +1689,9 @@ const BROTHER_FR = {
 };
 const partLabels = (html) => [...String(html).matchAll(/class="pname">([^<]*)</g)]
   .map((m) => m[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
-const fr = renderDev('idle', { language: 'fr' }, BROTHER_FR, { friendly_name: 'HL-L8360 Statut' });
-check('les pieces francaises ne recopient plus la phrase entiere',
-  partLabels(fr).join(','), 'Tambour noir,Courroie,Four,Kit d\'alimentation 1');
+const fr = renderDev('idle', { language: 'zh' }, BROTHER_FR, { friendly_name: 'HL-L8360 Statut' });
+check('les pieces chinoises ne recopient plus la phrase entiere',
+  partLabels(fr).join(','), '\u9ed1\u8272 \u7852\u9f13,\u8f6c\u5370\u5e26,\u5b9a\u5f71\u5668,\u8fdb\u7eb8\u7ec4\u4ef6 1');
 const en = renderDev('idle', { language: 'en' }, BROTHER_FR, { friendly_name: 'HL-L8360 Statut' });
 check('et la meme machine se lit en anglais sans rien changer d\'autre',
   partLabels(en).join(','), 'Black drum,Belt unit,Fuser,Feed kit 1');
@@ -1842,8 +1845,8 @@ contains('sans modele connu, le nom de la carte sert de repli',
   panier({ shop_url: BOUTIQUE, name: 'HP 4322e' }, { manufacturer: '', model: '' }),
   'q=Cartridges%20HP%204322e');
 // Le mot suit la langue de la carte, le reste du libelle aussi.
-contains('le mot cartouches suit la langue', panier({ shop_url: BOUTIQUE, language: 'fr' }),
-  'q=Cartouches%20Canon%20TS8050%20series');
+contains('le mot cartouches suit la langue', panier({ shop_url: BOUTIQUE, language: 'zh' }),
+  'q=%E5%A2%A8%E7%9B%92%20Canon%20TS8050%20series');
 
 // Un modele sans jeton est un lien direct vers la page de votre machine.
 contains('un modele sans jeton est pris tel quel',
@@ -2045,6 +2048,128 @@ moved.hass = {
   callService() {},
 };
 check('changer d\'imprimante oublie les niveaux', /34%/.test(markup(moved)), false);
+
+// ── Epson Printer integration (kylin7226/ha-epson-printer) ──────────────────
+// Epson's integration names every entity in Chinese when the dashboard is, so
+// the entity id is the only English left: "黑白页数" (pages_bw) carries neither
+// "page" nor "pages" in its id, and `function_bw_print` writes B&W as an
+// underscore-surrounded token that a \b test cannot see.
+
+const EPSON_HA = 'sensor.epson_xp_print_status';
+function epsonStates(extra = {}) {
+  const pct = (v, n) => ({ state: String(v), attributes: { unit_of_measurement: '%', friendly_name: n }, last_changed: '2026-12-14T03:00:00Z' });
+  const pg = (v, n) => ({ state: String(v), attributes: { unit_of_measurement: 'pages', friendly_name: n }, last_changed: '2026-12-14T03:00:00Z' });
+  return {
+    [EPSON_HA]: { state: 'idle', attributes: { friendly_name: '打印状态', raw_status: 'Available.' }, last_changed: '2026-12-14T03:00:00Z' },
+    'sensor.epson_xp_connection_status': { state: 'online', attributes: { friendly_name: '连接状态' }, last_changed: '2026-12-14T03:00:00Z' },
+    'sensor.epson_xp_ip_address': { state: '192.168.199.240', attributes: { friendly_name: 'IP 地址', url: 'http://192.168.199.240/' }, last_changed: '2026-12-14T03:00:00Z' },
+    'sensor.epson_xp_ink_k': pct(18, '黑色墨量'),
+    'sensor.epson_xp_ink_c': pct(64, '青色墨量'),
+    'sensor.epson_xp_ink_m': pct(64, '品红墨量'),
+    'sensor.epson_xp_ink_y': pct(24, '黄色墨量'),
+    'sensor.epson_xp_maintenance_box': pct(55, '维护箱寿命'),
+    ...extra,
+  };
+}
+function epsonHass(states) {
+  return {
+    language: 'zh-Hans',
+    states,
+    entities: Object.fromEntries(Object.keys(states).map((id) => [id, { device_id: 'epsondev' }])),
+    devices: { epsondev: { id: 'epsondev', name: 'EPSON XP-243 245 247 Series', configuration_url: 'http://192.168.199.240/' } },
+    callService() {},
+  };
+}
+function epsonRender(states) {
+  const c = new Card();
+  c.setConfig({ entity: EPSON_HA, web_url: 'auto' });
+  c.hass = epsonHass(states);
+  const html = markup(c);
+  return {
+    html,
+    text: html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]*>/g, ' | ').replace(/\s*\|\s*(\|\s*)+/g, ' | '),
+  };
+}
+
+const epsonCard = epsonRender(epsonStates());
+check('Epson: quatre encres trouvées', (epsonCard.html.match(/class="cart clickable/g) || []).length, 4);
+check('Epson: le bac de maintenance est une pièce, pas une encre', /class="part/.test(epsonCard.html), true);
+// The card follows the dashboard language: this hass is zh-Hans.
+check('Epson: état idle', label(epsonCard.html), '就绪');
+check('Epson: adresse du panneau reprise', /http:\/\/192\.168\.199\.240/.test(epsonCard.html), true);
+check('Epson: encre basse signalée', /class="cart clickable low"/.test(epsonCard.html), true);
+
+for (const [raw, want] of [['printing', '打印中…'], ['error', '已停止'], ['offline', '离线']]) {
+  const s = epsonStates();
+  s[EPSON_HA] = { ...s[EPSON_HA], state: raw };
+  check(`Epson: print_status ${raw}`, label(epsonRender(s).html), want);
+}
+
+// Page counters named in Chinese: the B&W / colour split has to survive.
+const epsonPages = epsonRender(epsonStates({
+  'sensor.epson_xp_pages_total': { state: '1234', attributes: { unit_of_measurement: 'pages', friendly_name: '已打印页数' }, last_changed: '2026-12-14T03:00:00Z' },
+  'sensor.epson_xp_pages_bw': { state: '1000', attributes: { unit_of_measurement: 'pages', friendly_name: '黑白页数' }, last_changed: '2026-12-14T03:00:00Z' },
+  'sensor.epson_xp_pages_color': { state: '234', attributes: { unit_of_measurement: 'pages', friendly_name: '彩色页数' }, last_changed: '2026-12-14T03:00:00Z' },
+}));
+check('Epson: compteur total', /1,234/.test(epsonPages.text), true);
+check('Epson: compteur noir et blanc', /1,000/.test(epsonPages.text), true);
+check('Epson: compteur couleur', /234/.test(epsonPages.text), true);
+
+// function_bw_print: `bw` sits between two underscores, where \b never matches.
+const epsonLegacy = epsonRender(epsonStates({
+  'sensor.epson_xp_function_bw_print': { state: '900', attributes: { unit_of_measurement: 'pages', friendly_name: '黑白打印数' }, last_changed: '2026-12-14T03:00:00Z' },
+}));
+check('Epson: function_bw_print compté en noir et blanc', /900/.test(epsonLegacy.text), true);
+
+// duplex / simplex are not totals, and a speed is not a count either.
+const epsonNoise = epsonRender(epsonStates({
+  'sensor.epson_xp_pages_duplex': { state: '500', attributes: { unit_of_measurement: 'pages', friendly_name: '双面页数' }, last_changed: '2026-12-14T03:00:00Z' },
+  'sensor.epson_xp_ipp_pages_per_minute': { state: '20', attributes: { friendly_name: 'IPP 每分钟页数' }, last_changed: '2026-12-14T03:00:00Z' },
+}));
+check('Epson: duplex reste hors des compteurs', /500/.test(epsonNoise.text), false);
+check('Epson: pages par minute reste hors des compteurs', /\b20\b/.test(epsonNoise.text), false);
+
+// ── Refresh button ──────────────────────────────────────────────────────────
+// The card polls whatever the integration polls; this button asks for a
+// reading now. It is its own option because the printer's refresh button is
+// not a test print, and pointing `print_entity` at it would label it so.
+
+function refreshCard(cfg) {
+  const calls = [];
+  const c = new Card();
+  c.setConfig({ entity: EPSON_HA, ...cfg });
+  c.hass = { ...epsonHass(epsonStates()), callService: (domain, service, data) => calls.push([domain, service, data]) };
+  return { card: c, calls };
+}
+
+const withRefresh = refreshCard({ refresh_entity: 'button.epson_xp_refresh_status' });
+contains('refresh: le bouton est dessiné', withRefresh.card._root.markup, 'data-action="refresh"');
+contains('refresh: libellé chinois', withRefresh.card._root.markup, '>刷新<');
+check('refresh: absent quand non configuré',
+  /data-action="refresh"/.test(refreshCard({}).card._root.markup), false);
+withRefresh.card._refresh();
+check('refresh: appuie sur le bouton', withRefresh.calls.length && withRefresh.calls[0][0], 'button');
+check('refresh: service press', withRefresh.calls[0][1], 'press');
+check('refresh: bonne entité', withRefresh.calls[0][2].entity_id, 'button.epson_xp_refresh_status');
+
+// A script or an input_button is fired the same way as the test-print button.
+const asScript = refreshCard({ refresh_entity: 'script.refresh_printer' });
+asScript.card._refresh();
+check('refresh: script', asScript.calls[0].slice(0, 2).join('/'), 'script/turn_on');
+
+// Refresh and test print are separate options on separate buttons.
+const both = refreshCard({ refresh_entity: 'button.epson_xp_refresh_status', print_entity: 'button.epson_xp_test_print' });
+contains('refresh: bouton d\'impression toujours là', both.card._root.markup, 'data-action="print"');
+
+// ── Chinese UI ──────────────────────────────────────────────────────────────
+// hass.language is what the dashboard is set to; the card has to follow it.
+const zhCard = epsonRender(epsonStates({
+  'sensor.epson_xp_pages_total': { state: '1234', attributes: { unit_of_measurement: 'pages', friendly_name: '已打印页数' }, last_changed: '2026-12-14T03:00:00Z' },
+}));
+contains('zh: état', zhCard.text, '就绪');
+contains('zh: unité des pages', zhCard.text, '页');
+contains('zh: fonction imprimée', zhCard.text, '打印');
+check('zh: pas d\'anglais résiduel', /Ready|Printed|pages/.test(zhCard.text), false);
 
 // ── Config guards ────────────────────────────────────────────────────────────
 
